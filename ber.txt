@@ -1,0 +1,63 @@
+clc;
+clear;
+close all;
+
+% Parameters
+N = 1e6;
+EbN0_dB = 0:1:12;
+EbN0 = 10.^(EbN0_dB/10);
+
+bits = randi([0 1], 1, N);
+
+BER_bpsk = zeros(size(EbN0));
+BER_bask = zeros(size(EbN0));
+BER_bfsk = zeros(size(EbN0));
+
+for i = 1:length(EbN0)
+    
+    N0 = 1/EbN0(i);
+    
+    %% BPSK
+    noise = sqrt(N0/2)*randn(1,N);
+    tx = 2*bits - 1;
+    rx = tx + noise;
+    detected = rx > 0;
+    BER_bpsk(i) = sum(bits ~= detected)/N;
+    
+    %% BASK
+    noise = sqrt(N0/2)*randn(1,N);
+    tx = bits;
+    rx = tx + noise;
+    detected = rx > 0.5;
+    BER_bask(i) = sum(bits ~= detected)/N;
+    
+    %% BFSK
+    n1 = sqrt(N0/2)*randn(1,N);
+    n2 = sqrt(N0/2)*randn(1,N);
+    
+    s1 = bits;
+    s2 = ~bits;
+    
+    r1 = s1 + n1;
+    r2 = s2 + n2;
+    
+    detected = r1 > r2;
+    BER_bfsk(i) = sum(bits ~= detected)/N;
+end
+
+%% Theoretical
+BER_bpsk_th = qfunc(sqrt(2*EbN0));
+BER_bfsk_th = qfunc(sqrt(EbN0));
+BER_bask_th = qfunc(sqrt(EbN0/2));
+
+%% Plot (ALL DIFFERENT COLORS)
+figure;
+
+semilogy(EbN0_dB, BER_bpsk, 'r-o'); hold on;   % red
+semilogy(EbN0_dB, BER_bfsk, 'g-s');           % green
+semilogy(EbN0_dB, BER_bask, 'b-^');           % blue
+
+semilogy(EbN0_dB, BER_bpsk_th, 'w--');        % black
+semilogy(EbN0_dB, BER_bfsk_th, 'm--');        % magenta
+semilogy(EbN0_dB, BER_bask_th, 'c--');        % cyan
+legend('BPSK Sim', 'BFSK Sim', 'BASK Sim', 'BPSK', 'BFSK', 'BASK', 'Location', 'southwest')
