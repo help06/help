@@ -1,0 +1,52 @@
+M = 16;
+k = log2(M);
+
+trellis = poly2trellis([5 4],[23 35 0; 0 5 13]);
+traceBack = 28;
+codeRate = 2/3;
+
+convEncoder = comm.ConvolutionalEncoder(TrellisStructure=trellis);
+vitDecoder = comm.ViterbiDecoder( ...
+    TrellisStructure=trellis, ...
+    InputFormat='Hard', ...
+    TracebackDepth=traceBack);
+
+errorRate = comm.ErrorRate(ReceiveDelay=2*traceBack);
+
+ebnoVec = 0:2:10;
+snr = convertSNR(ebnoVec,"ebno","snr", ...
+    BitsPerSymbol=k, ...
+    CodingRate=codeRate);
+errorStats = zeros(length(ebnoVec),3);
+
+for ii = 1:length(ebnoVec)
+    while errorStats(ii,2) <= 100 && errorStats(ii,3) <= 1e7
+        dataIn = randi([0 1],10000,1);
+        dataEnc = convEncoder(dataIn);
+        txSig = qammod(dataEnc,M, ...
+            InputType='bit',UnitAveragePower=true);
+        rxSig = awgn(txSig,snr(ii),'measured');
+        demodSig = qamdemod(rxSig,M, ...
+            OutputType='bit',UnitAveragePower=true);
+        dataOut = vitDecoder(demodSig);
+        errorStats(ii,:) = errorRate(dataIn,dataOut);
+    end
+    reset(errorRate)
+end
+
+berUncoded_emp = berawgn(ebnoVec','qam',M);
+
+spect = distspec(trellis,4)
+
+berCoded_emp = bercoding(ebnoVec', ...
+    'conv','hard',codeRate,spect,'qam',M);
+
+semilogy(ebnoVec,errorStats(:,1),'b*', ...
+    ebnoVec,berUncoded_emp,'c-', ...
+    ebnoVec,berCoded_emp,'r')
+grid
+legend('Coded simulated','Uncoded theoretical','Coded theoretical', ...
+     'Location','southwest')
+title('16-QAM With and Without Forward Error Correction')
+xlabel('Eb/N0 (dB)')
+ylabel('Bit Error Rate')
